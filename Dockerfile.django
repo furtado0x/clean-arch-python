@@ -1,0 +1,31 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Instalar dependências do sistema
+RUN apt-get update && apt-get install -y \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instalar Poetry
+RUN pip install poetry==1.7.1
+
+# Configurar Poetry para não criar virtualenv (já estamos em container)
+RUN poetry config virtualenvs.create false
+
+# Copiar arquivos de dependências
+COPY pyproject.toml poetry.lock ./
+
+# Instalar dependências do Django
+RUN poetry install --no-root --with django --without fastapi,dev
+
+# Copiar código da aplicação
+COPY nubank_startup/ ./nubank_startup/
+COPY manage.py ./
+
+# Expor porta
+EXPOSE 8001
+
+# Comando para executar a aplicação
+CMD ["gunicorn", "nubank_startup.adapters.django.wsgi:application", "--bind", "0.0.0.0:8001"]
